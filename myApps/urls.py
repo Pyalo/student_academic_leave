@@ -1,17 +1,23 @@
+
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
-from .views import StudentViewSet
-
+from .views import (
+    LeaveApplicationViewSet,
+    StudentRegistrationView,
+    StudentLoginView,
+)
 
 router = DefaultRouter()
 
 router.register(
-    r'students',
-    StudentViewSet,
-    basename='student'
+    r'leave-applications',
+    LeaveApplicationViewSet,
+    basename='leave-application'
 )
 
 urlpatterns = [
-    path('', include(router.urls)),
+    path('api/register/', StudentRegistrationView.as_view()),
+    path('api/login/', StudentLoginView.as_view()),
+    path('api/', include(router.urls)),
 ]

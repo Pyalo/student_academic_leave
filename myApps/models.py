@@ -1,36 +1,66 @@
+
 from django.db import models
+from django.core.exceptions import ValidationError
+from django.conf import settings
 
 
-class Student(models.Model):
-    GENDER_CHOICES = [
-        ('Male', 'Male'),
-        ('Female', 'Female'),
+class LeaveApplication(models.Model):
+
+    LEAVE_TYPES = [
+        ('Medical', 'Medical Leave'),
+        ('Academic', 'Academic Leave'),
+        ('Personal', 'Personal Leave'),
+        ('Emergency', 'Emergency Leave'),
     ]
 
-    admission_number = models.CharField(
+    STATUS_CHOICES = [
+        ('Pending', 'Pending'),
+        ('Approved', 'Approved'),
+        ('Rejected', 'Rejected'),
+    ]
+
+    # Link each new application to its student account.
+    # Null allows existing records to remain intact.
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='leave_applications',
+        null=True,
+        blank=True
+    )
+
+    student_name = models.CharField(max_length=100)
+    registration_number = models.CharField(max_length=50)
+
+    leave_type = models.CharField(
         max_length=20,
-        unique=True
+        choices=LEAVE_TYPES,
+        default='Academic'
     )
 
-    first_name = models.CharField(max_length=100)
-    last_name = models.CharField(max_length=100)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    reason = models.TextField()
 
-    email = models.EmailField(unique=True)
-    phone_number = models.CharField(max_length=20)
-
-    gender = models.CharField(
-        max_length=10,
-        choices=GENDER_CHOICES
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='Pending'
     )
 
-    date_of_birth = models.DateField()
-    course = models.CharField(max_length=150)
+    date_applied = models.DateTimeField(auto_now_add=True)
 
-    created_at = models.DateTimeField(auto_now_add=True)
+    def clean(self):
+        if self.end_date and self.start_date:
+            if self.end_date < self.start_date:
+                raise ValidationError({
+                    'end_date': 'End date cannot be before start date.'
+                })
 
     def __str__(self):
-        return f"{self.first_name} {self.last_name}"
+        return f"{self.student_name} - {self.leave_type}"
 
-
-
-# Create your models here.
+    class Meta:
+        ordering = ['-date_applied']
+        verbose_name = 'Leave Application'
+        verbose_name_plural = 'Leave Applications'
