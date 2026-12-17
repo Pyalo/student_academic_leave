@@ -271,16 +271,12 @@ function App() {
         });
     };
 
-
+    // LOGIN AND REGISTRATION SCREENS
     if (!token) {
         return (
-            <div className="auth-page" >
-                 <img
-                src="/background.png"
-                alt=""
-                className="auth-background"
-            />
+            <div className="auth-page">
                 <div className="auth-card">
+
                     <div className="auth-brand">
                         <div className="auth-logo">SA</div>
                         <h1>Student Academic Leave System</h1>
@@ -416,7 +412,7 @@ function App() {
         );
     }
 
-
+    // STUDENT DASHBOARD
     return (
         <div className="container">
 
