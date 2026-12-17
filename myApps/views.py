@@ -1,4 +1,5 @@
 
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django.contrib.auth import authenticate
 
 from rest_framework import viewsets, status
@@ -71,6 +72,7 @@ class StudentLoginView(APIView):
 class LeaveApplicationViewSet(viewsets.ModelViewSet):
     serializer_class = LeaveApplicationSerializer
     permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
         return LeaveApplication.objects.filter(

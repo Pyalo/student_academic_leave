@@ -14,6 +14,7 @@ class LeaveApplicationSerializer(serializers.ModelSerializer):
             'start_date',
             'end_date',
             'reason',
+            'supporting_document',
             'status',
             'date_applied',
         ]
@@ -52,3 +53,24 @@ class LeaveApplicationSerializer(serializers.ModelSerializer):
                 'Registration number cannot be empty.'
             )
         return value.strip()
+
+    def validate_supporting_document(self, value):
+        if value:
+            max_size = 5 * 1024 * 1024
+
+            if value.size > max_size:
+                raise serializers.ValidationError(
+                    'File size must not exceed 5 MB.'
+                )
+
+            allowed_extensions = ['.pdf', '.jpg', '.jpeg', '.png']
+
+            import os
+            extension = os.path.splitext(value.name)[1].lower()
+
+            if extension not in allowed_extensions:
+                raise serializers.ValidationError(
+                    'Only PDF, JPG and PNG files are allowed.'
+                )
+
+        return value

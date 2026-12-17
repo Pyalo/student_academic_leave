@@ -19,8 +19,7 @@ class LeaveApplication(models.Model):
         ('Rejected', 'Rejected'),
     ]
 
-    # Link each new application to its student account.
-    # Null allows existing records to remain intact.
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -46,6 +45,11 @@ class LeaveApplication(models.Model):
         max_length=20,
         choices=STATUS_CHOICES,
         default='Pending'
+    )
+    supporting_document = models.FileField(
+        upload_to='leave_documents/',
+        blank=True,
+        null=True
     )
 
     date_applied = models.DateTimeField(auto_now_add=True)

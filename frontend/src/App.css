@@ -212,12 +212,13 @@ body {
 
 .page-header p,
 .section-heading p {
-    color: #718096;
+    color: #4e6e9c;
+    /*background-color: #1f2028;*/
 }
 
 .form-section,
 .applications-section {
-    background: white;
+    background: #a37d7d;
     padding: 28px;
     border-radius: 12px;
     margin-bottom: 30px;
@@ -423,23 +424,41 @@ td {
 }
 
 .auth-page {
+    position: relative;
     min-height: 100vh;
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 30px 15px;
+    box-sizing: border-box;
+    overflow: hidden;
 }
-
+.auth-background {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+}
 .auth-card {
+    position: relative;
+    z-index: 2;
     width: 100%;
     max-width: 480px;
+    margin: 0 auto;
     padding: 35px;
     border-radius: 16px;
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow: 0 15px 45px rgba(0, 0, 0, 0.25);
+    box-sizing: border-box;
 }
 
 .auth-brand {
+    width: 100%;
     text-align: center;
-    margin-bottom: 25px;
+    margin: 0 auto 25px;
 }
 
 .auth-logo {
@@ -606,5 +625,82 @@ td {
     .student-profile {
         width: 100%;
         justify-content: space-between;
+    }
+}
+
+html,
+body,
+#root {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+#root {
+    max-width: none;
+    text-align: initial;
+}
+
+.auth-page {
+    width: 100%;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.auth-card {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.auth-brand {
+    width: 100%;
+    text-align: center;
+}
+
+.auth-brand h1,
+.auth-brand p {
+    text-align: center;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Main authenticated application layout */
+
+.app-shell {
+    display: flex;
+    width: 100%;
+    min-height: 100vh;
+    background: #f5f7fb;
+}
+
+.app-main {
+    flex: 1;
+    min-width: 0;
+    min-height: 100vh;
+    background: #f5f7fb;
+}
+
+.dashboard-notifications {
+    padding: 0 32px;
+}
+
+.dashboard-notifications:empty {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .app-shell {
+        flex-direction: column;
+    }
+
+    .app-main {
+        width: 100%;
+    }
+
+    .dashboard-notifications {
+        padding: 0 15px;
     }
 }

@@ -2,6 +2,16 @@
 import { useEffect, useState } from 'react';
 import './App.css';
 
+// Components
+import Sidebar from './Components/Sidebar';
+import Header from './Components/Header';
+
+// Pages
+import Dashboard from './pages/Dashboard';
+import ApplyLeave from './pages/ApplyLeave';
+import MyApplications from './pages/MyApplications';
+import MyProfile from './pages/MyProfile';
+
 const API_BASE = 'http://127.0.0.1:8000/api/';
 
 const initialForm = {
@@ -9,6 +19,7 @@ const initialForm = {
     start_date: '',
     end_date: '',
     reason: '',
+    supporting_document: null,
 };
 
 function App() {
@@ -21,7 +32,11 @@ function App() {
         return savedStudent ? JSON.parse(savedStudent) : null;
     });
 
-    const [page, setPage] = useState('login');
+    const [page, setPage] = useState(
+        () => sessionStorage.getItem('student_token')
+            ? 'dashboard'
+            : 'login'
+    );
 
     const [authForm, setAuthForm] = useState({
         full_name: '',
@@ -40,7 +55,7 @@ function App() {
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
 
-    // Load the student's applications after login.
+    // Fetch applications after login.
     useEffect(() => {
         if (token) {
             getApplications(token);
@@ -49,6 +64,7 @@ function App() {
         }
     }, [token]);
 
+    // Retrieve the logged-in student's applications.
     const getApplications = async (authToken = token) => {
         if (!authToken) return;
 
@@ -67,7 +83,9 @@ function App() {
 
             if (response.status === 401) {
                 logout();
-                throw new Error('Your session has expired. Please log in again.');
+                throw new Error(
+                    'Your session has expired. Please log in again.'
+                );
             }
 
             const data = await response.json();
@@ -89,6 +107,7 @@ function App() {
         }
     };
 
+    // Handle authentication form changes.
     const handleAuthChange = (e) => {
         const { name, value } = e.target;
 
@@ -98,15 +117,17 @@ function App() {
         }));
     };
 
+    // Handle text fields and supporting-document uploads.
     const handleFormChange = (e) => {
-        const { name, value } = e.target;
+        const { name, value, files } = e.target;
 
         setForm((previous) => ({
             ...previous,
-            [name]: value,
+            [name]: files ? files[0] || null : value,
         }));
     };
 
+    // Login and registration.
     const handleAuthentication = async (e) => {
         e.preventDefault();
 
@@ -126,13 +147,16 @@ function App() {
             };
 
         try {
-            const response = await fetch(`${API_BASE}${endpoint}`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(payload),
-            });
+            const response = await fetch(
+                `${API_BASE}${endpoint}`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload),
+                }
+            );
 
             const data = await response.json();
 
@@ -157,6 +181,7 @@ function App() {
             const studentDetails = {
                 student_name: data.student_name,
                 registration_number: data.registration_number,
+                email: data.email || authForm.email || '',
             };
 
             sessionStorage.setItem(
@@ -166,6 +191,7 @@ function App() {
 
             setStudent(studentDetails);
             setToken(data.token);
+
             setAuthForm({
                 full_name: '',
                 registration_number: '',
@@ -174,6 +200,7 @@ function App() {
             });
 
             setPage('dashboard');
+
             setSuccess(
                 isRegistering
                     ? 'Your account has been created successfully!'
@@ -187,6 +214,7 @@ function App() {
         }
     };
 
+    // Submit a leave application, including an optional document.
     const handleSubmit = async (e) => {
         e.preventDefault();
 
@@ -200,16 +228,48 @@ function App() {
             return;
         }
 
+        const file = form.supporting_document;
+
+        if (file) {
+            const allowedTypes = [
+                'application/pdf',
+                'image/jpeg',
+                'image/png',
+            ];
+
+            if (!allowedTypes.includes(file.type)) {
+                setError('Please upload a PDF, JPG or PNG document.');
+                setSubmitting(false);
+                return;
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+                setError('Supporting document must not exceed 5MB.');
+                setSubmitting(false);
+                return;
+            }
+        }
+
         try {
+            const formData = new FormData();
+
+            formData.append('leave_type', form.leave_type);
+            formData.append('start_date', form.start_date);
+            formData.append('end_date', form.end_date);
+            formData.append('reason', form.reason);
+
+            if (file) {
+                formData.append('supporting_document', file);
+            }
+
             const response = await fetch(
                 `${API_BASE}leave-applications/`,
                 {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json',
                         Authorization: `Token ${token}`,
                     },
-                    body: JSON.stringify(form),
+                    body: formData,
                 }
             );
 
@@ -217,7 +277,9 @@ function App() {
 
             if (response.status === 401) {
                 logout();
-                throw new Error('Please log in again to submit an application.');
+                throw new Error(
+                    'Please log in again to submit an application.'
+                );
             }
 
             if (!response.ok) {
@@ -234,10 +296,17 @@ function App() {
                 );
             }
 
-            setSuccess('Your leave application was submitted successfully!');
+            setSuccess(
+                'Your leave application was submitted successfully!'
+            );
+
             setForm({ ...initialForm });
 
+            // Refresh the applications after successful submission.
             await getApplications(token);
+
+            // Return to My Applications.
+            setPage('applications');
 
         } catch (err) {
             setError(err.message);
@@ -246,6 +315,7 @@ function App() {
         }
     };
 
+    // Logout.
     const logout = () => {
         sessionStorage.removeItem('student_token');
         sessionStorage.removeItem('student_details');
@@ -253,22 +323,31 @@ function App() {
         setToken('');
         setStudent(null);
         setApplications([]);
-        setForm(initialForm);
+        setForm({ ...initialForm });
         setPage('login');
         setError('');
         setSuccess('');
     };
 
+    // Switch between login and registration.
     const changePage = (newPage) => {
         setPage(newPage);
         setError('');
         setSuccess('');
+
         setAuthForm({
             full_name: '',
             registration_number: '',
             email: '',
             password: '',
         });
+    };
+
+    // Navigate between dashboard pages.
+    const navigateTo = (newPage) => {
+        setPage(newPage);
+        setError('');
+        setSuccess('');
     };
 
     // LOGIN AND REGISTRATION SCREENS
@@ -280,7 +359,9 @@ function App() {
                     <div className="auth-brand">
                         <div className="auth-logo">SA</div>
                         <h1>Student Academic Leave System</h1>
-                        <p>Manage your academic leave applications with ease.</p>
+                        <p>
+                            Manage your academic leave applications with ease.
+                        </p>
                     </div>
 
                     <div className="auth-tabs">
@@ -413,191 +494,74 @@ function App() {
     }
 
     // STUDENT DASHBOARD
+    const pageTitles = {
+        dashboard: 'Dashboard',
+        apply: 'Apply for Leave',
+        applications: 'My Applications',
+        profile: 'My Profile',
+    };
+
     return (
-        <div className="container">
+        <div className="app-shell">
 
-            <header className="page-header dashboard-header">
-                <div>
-                    <h1>Student Academic Leave System</h1>
-                    <p>Manage your academic leave applications with ease.</p>
-                </div>
+            <Sidebar
+                activePage={page}
+                onNavigate={navigateTo}
+                onLogout={logout}
+                student={student}
+            />
 
-                <div className="student-profile">
-                    <div>
-                        <strong>{student?.student_name}</strong>
-                        <small>{student?.registration_number}</small>
-                    </div>
+            <main className="app-main">
 
-                    <button
-                        type="button"
-                        className="logout-button"
-                        onClick={logout}
-                    >
-                        Logout
-                    </button>
-                </div>
-            </header>
+                <Header
+                    title={pageTitles[page] || 'Dashboard'}
+                    student={student}
+                />
 
-            {success && (
-                <div className="success-message">
-                    {success}
-                </div>
-            )}
-
-            {error && (
-                <div className="error-message">
-                    {error}
-                </div>
-            )}
-
-            <section className="form-section">
-
-                <h2>Apply for Academic Leave</h2>
-
-                <form onSubmit={handleSubmit}>
-
-                    <div className="form-group">
-                        <label>Student Name</label>
-                        <input
-                            type="text"
-                            value={student?.student_name || ''}
-                            readOnly
-                        />
-                    </div>
-
-                    <div className="form-group">
-                        <label>Registration Number</label>
-                        <input
-                            type="text"
-                            value={student?.registration_number || ''}
-                            readOnly
-                        />
-                    </div>
-
-                    <div className="form-group">
-                        <label>Leave Type</label>
-                        <select
-                            name="leave_type"
-                            value={form.leave_type}
-                            onChange={handleFormChange}
-                        >
-                            <option value="Academic">Academic Leave</option>
-                            <option value="Medical">Medical Leave</option>
-                            <option value="Personal">Personal Leave</option>
-                            <option value="Emergency">Emergency Leave</option>
-                        </select>
-                    </div>
-
-                    <div className="date-grid">
-                        <div className="form-group">
-                            <label>Start Date</label>
-                            <input
-                                type="date"
-                                name="start_date"
-                                value={form.start_date}
-                                onChange={handleFormChange}
-                                required
-                            />
+                <div className="dashboard-notifications">
+                    {success && (
+                        <div className="success-message">
+                            {success}
                         </div>
+                    )}
 
-                        <div className="form-group">
-                            <label>End Date</label>
-                            <input
-                                type="date"
-                                name="end_date"
-                                value={form.end_date}
-                                onChange={handleFormChange}
-                                min={form.start_date || undefined}
-                                required
-                            />
+                    {error && (
+                        <div className="error-message">
+                            {error}
                         </div>
-                    </div>
-
-                    <div className="form-group">
-                        <label>Reason for Leave</label>
-                        <textarea
-                            name="reason"
-                            placeholder="Explain why you are requesting leave"
-                            value={form.reason}
-                            onChange={handleFormChange}
-                            rows="4"
-                            required
-                        />
-                    </div>
-
-                    <button type="submit" disabled={submitting}>
-                        {submitting ? 'Submitting...' : 'Submit Application'}
-                    </button>
-
-                </form>
-            </section>
-
-            <section className="applications-section">
-
-                <div className="section-heading">
-                    <div>
-                        <h2>My Leave Applications</h2>
-                        <p>View and track your submitted applications.</p>
-                    </div>
-
-                    <button
-                        type="button"
-                        className="refresh-button"
-                        onClick={() => getApplications()}
-                    >
-                        Refresh
-                    </button>
+                    )}
                 </div>
 
-                {loading ? (
-                    <p>Loading applications...</p>
-                ) : applications.length === 0 ? (
-                    <div className="empty-state">
-                        <h3>No applications yet</h3>
-                        <p>Your submitted leave applications will appear here.</p>
-                    </div>
-                ) : (
-                    <div className="table-container">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Student</th>
-                                    <th>Registration No.</th>
-                                    <th>Leave Type</th>
-                                    <th>Start Date</th>
-                                    <th>End Date</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-
-                            <tbody>
-                                {applications.map((application) => (
-                                    <tr key={application.id}>
-                                        <td>{application.student_name}</td>
-                                        <td>{application.registration_number}</td>
-                                        <td>{application.leave_type}</td>
-                                        <td>{application.start_date}</td>
-                                        <td>{application.end_date}</td>
-                                        <td>
-                                            <span
-                                                className={`status ${application.status?.toLowerCase()}`}
-                                            >
-                                                {application.status}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                {page === 'dashboard' && (
+                    <Dashboard
+                        applications={applications}
+                        student={student}
+                        onNavigate={navigateTo}
+                    />
                 )}
 
-                <p className="application-count">
-                    Total applications: {applications.length}
-                </p>
+                {page === 'apply' && (
+                    <ApplyLeave
+                        form={form}
+                        setForm={setForm}
+                        handleSubmit={handleSubmit}
+                        submitting={submitting}
+                    />
+                )}
 
-            </section>
+                {page === 'applications' && (
+                    <MyApplications
+                        applications={applications}
+                        loading={loading}
+                        onRefresh={() => getApplications()}
+                    />
+                )}
 
+                {page === 'profile' && (
+                    <MyProfile student={student} />
+                )}
+
+            </main>
         </div>
     );
 }
